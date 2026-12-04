@@ -1,0 +1,106 @@
+
+name: crop-recommendation-serving
+
+services:
+
+  api:
+    image: crop-api:v2
+    container_name: crop-api-compose
+
+    ports:
+      - "127.0.0.1:8000:5000"
+
+    environment:
+      MODEL_BUNDLE_PATH: /app/model_bundle
+      FEEDBACK_DB_PATH: /app/data/feedback/feedback.db
+      FEAST_REPO_PATH: /app/feature_store/feature_repo
+
+    volumes:
+      - crop-feedback:/app/data/feedback
+      - ./feature_store:/app/feature_store:ro
+
+    restart: unless-stopped
+
+    networks:
+      - crop-network
+
+  mlflow:
+    image: crop-api:v1
+    container_name: crop-mlflow
+
+    working_dir: /app/mlflow_data
+
+    command:
+      - mlflow
+      - server
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "5000"
+      - --workers
+      - "1"
+      - --backend-store-uri
+      - sqlite:////app/mlflow_data/mlflow.db
+      - --serve-artifacts
+      - --artifacts-destination
+      - /app/mlflow_data/artifacts
+      - --allowed-hosts
+      - localhost:*,127.0.0.1:*,mlflow:*
+
+    ports:
+      - "127.0.0.1:5002:5000"
+
+    volumes:
+      - crop-mlflow-data:/app/mlflow_data
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+    networks:
+      - crop-network
+
+  bento:
+    image: crop-bento:v2
+    container_name: crop-bento-compose
+
+    ports:
+      - "127.0.0.1:3001:3000"
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/readyz', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+    networks:
+      - crop-network
+
+volumes:
+
+  crop-feedback:
+    external: true
+
+  crop-mlflow-data:
+    external: true
+
+networks:
+
+  crop-network:
+    driver: bridge

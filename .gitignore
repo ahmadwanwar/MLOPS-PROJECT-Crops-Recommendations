@@ -9,3 +9,10 @@ feature_store/data/
 reports/drift_report.html
 airflow_home/
 data/processed
+
+# Local serving artifacts
+.venv/
+data/feedback/
+
+# Exported deployment artifacts
+deployment/model_bundle/

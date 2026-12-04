@@ -1,0 +1,9 @@
+bentoml==1.4.40
+scikit-learn==1.9.1
+numpy==2.5.4
+pandas==2.3.3
+scipy==1.18.1
+joblib==1.6.0
+cloudpickle==3.1.2
+PyYAML==6.0.2
+pandera[pandas]==0.36.0

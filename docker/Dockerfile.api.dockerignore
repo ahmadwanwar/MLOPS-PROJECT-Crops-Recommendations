@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!src/
+!src/**
+!configs/
+!configs/**
+!deployment/
+!deployment/model_bundle/
+!deployment/model_bundle/**
+**/__pycache__/
+**/*.pyc
+**/.env
+**/*.pem
