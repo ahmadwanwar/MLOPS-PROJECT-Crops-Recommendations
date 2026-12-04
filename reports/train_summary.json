@@ -1,16 +1,16 @@
 {
   "selected": "random_forest",
-  "run_id": "94cb9ddcfed24d9aa4c2e1a33735e5b5",
-  "model_uri": "models:/m-e3b39ef2137f47efb7f2faf5e5fa8861",
+  "run_id": "e79692251f0942acb3c18841d5a0badf",
+  "model_uri": "models:/m-de1b088d9dc248b9aacd724ba1561668",
   "test_metrics": {
-    "accuracy": 0.9939393939393939,
-    "macro_f1": 0.9939326524421074,
-    "weighted_f1": 0.9939326524421073,
-    "min_class_f1": 0.9655172413793104,
+    "accuracy": 0.9949494949494949,
+    "macro_f1": 0.9949455949455949,
+    "weighted_f1": 0.994945594945595,
+    "min_class_f1": 0.9714285714285714,
     "worst_class": "blackgram",
     "top3_accuracy": 1.0
   },
   "gate_passed": true,
   "gate_reasons": [],
-  "registered_version": 4
+  "registered_version": 7
 }

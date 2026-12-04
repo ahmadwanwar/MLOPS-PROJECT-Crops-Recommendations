@@ -69,11 +69,10 @@ flowchart TD
 
 ## 3. Dataset, Licensing & Reproducibility
 
-### 3.1 Dataset Source & License
-- **Dataset:** Crop Recommendation Dataset by Atharva Ingle (Kaggle: `atharvaingle/crop-recommendation-dataset`).
-- **Size & Schema:** 2,200 rows × 8 columns (`N, P, K, temperature, humidity, ph, rainfall, label`), balanced across 22 crop classes (100 samples each).
-- **License:** **Apache License 2.0** — permits academic, research, modification, and commercial use provided attribution to the original author and license notice are preserved. No personally identifiable information (PII) or sensitive human attributes exist in the dataset.
-- **Development Stand-In:** `scripts/make_synthetic_data.py` provides a deterministic synthetic generator matching the exact schema for offline unit/integration testing without network dependency.
+### 3.1 Dataset Source, Synthetic Stand-In & License
+- **Reference Dataset:** Crop Recommendation Dataset by Atharva Ingle (Kaggle: `atharvaingle/crop-recommendation-dataset`, 2,200 rows × 8 columns across 22 crop classes).
+- **Active Project Dataset:** Deterministic synthetic stand-in generated via `scripts/make_synthetic_data.py --n-per-class 120 --seed 42` (`2,640` rows × 8 columns: `N, P, K, temperature, humidity, ph, rainfall, label`, 120 samples per class) matching the Kaggle schema and per-crop profiles so training and serving teams stay synchronized without external network dependency. `scripts/fetch_real_data.py` is provided if swapping in the Kaggle CSV later.
+- **License:** The reference Kaggle dataset is licensed under the **Apache License 2.0**, permitting academic, research, modification, and commercial use with attribution and license notice preservation. No personally identifiable information (PII) or sensitive human attributes exist in either the reference or synthetic dataset.
 
 ### 3.2 Versioning & Reproducibility (Git + DVC)
 - **DVC Pipeline (`dvc.yaml`):** Four tracked stages (`validate` → `preprocess` → `materialize_features` → `train`), locked via `dvc.lock`.
@@ -195,23 +194,23 @@ Every MLflow run records algorithm, best hyperparameters, **Git commit SHA**, **
 
 ## 10. Verified Experimental Results & Contribution Statement
 
-All pipeline runs below were executed locally on the real Kaggle Crop Recommendation dataset (`2,200` rows, `22` classes, `0` validation failures, `0` duplicates):
+All pipeline runs below were executed locally on the DVC-tracked synthetic Crop Recommendation dataset (`2,640` rows, `22` classes, `0` validation failures, `0` duplicates):
 
 - **Candidate Validation Macro-F1 (5-fold CV tuned, `dvc repro --source feast`):**
-  - `random_forest`: `1.0000` *(selected)*
-  - `gradient_boosting`: `0.9910`
-  - `logistic_regression`: `0.9791`
-  - `knn`: `0.9699`
-- **Selected Model (`random_forest`) on Untouched Test Split (`330` rows):**
-  - Accuracy: `0.9939` (`99.39%`)
-  - Macro-F1: `0.9939` (gate ≥ `0.95`)
-  - Weighted-F1: `0.9939`
-  - Min-class F1: `0.9655` (`blackgram`, gate ≥ `0.85`)
+  - `random_forest`: `0.9975` *(selected)*
+  - `logistic_regression`: `0.9949`
+  - `gradient_boosting`: `0.9949`
+  - `knn`: `0.9898`
+- **Selected Model (`random_forest`) on Untouched Test Split (`396` rows):**
+  - Accuracy: `0.9949` (`99.49%`)
+  - Macro-F1: `0.9949` (gate ≥ `0.95`)
+  - Weighted-F1: `0.9949`
+  - Min-class F1: `0.9714` (`blackgram`, gate ≥ `0.85`)
   - Top-3 Accuracy: `1.0000` (`100.0%`)
 - **Drift & Lifecycle Verification (`reports/retraining_demo.txt`, `reports/drift_result.json`):**
   - Holdout control (`none`): `0.00%` drifted features (`drift_detected = false`)
   - Simulated drought (`drought`): `42.86%` drifted features (`temperature`, `humidity`, `rainfall`; `drift_detected = true`)
-  - Promotion & Rollback: Candidate promoted cleanly with `0.9939` macro-F1, rolled back to previous production version, and dummy majority-class candidate (`0.0040` macro-F1) blocked at registration/promotion.
+  - Promotion & Rollback: Candidate `v7` promoted cleanly with `0.9949` macro-F1, rolled back to `v6`, and dummy majority-class candidate `v8` (`0.0040` macro-F1) blocked at registration/promotion.
 - **Automated Test Suite (`pytest -v`):** `47 passed, 1 skipped` (Airflow `DagBag` module `test_dags.py` skips when `airflow` is not installed in the base ML venv; all unit, data, feature-store, model, feedback, webhook-bridge, orchestration-task, and end-to-end integration tests pass).
 
 ### Individual Contributions
