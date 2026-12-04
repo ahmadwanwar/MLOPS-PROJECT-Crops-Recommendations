@@ -144,7 +144,7 @@ deploymentSpec:
           \ namedtuple\n    Out = namedtuple(\"Out\", [\"gate_passed\", \"model_uri\"\
           ])\n    return Out(\"true\" if s[\"gate_passed\"] else \"false\", s[\"model_uri\"\
           ])\n\n"
-        image: crop-ml:latest
+        image: crop-ml:v1
     exec-preprocess:
       container:
         args:
@@ -177,12 +177,15 @@ deploymentSpec:
           \n    cfg = copy.deepcopy(pipeline_config())\n    if raw_s3_uri:       \
           \                            # s3://bucket/key\n        bucket, key = raw_s3_uri.replace(\"\
           s3://\", \"\").split(\"/\", 1)\n        fetch_from_s3(bucket, key, cfg[\"\
-          data\"][\"raw_path\"])\n    os.makedirs(dataset.path, exist_ok=True)\n \
-          \   cfg[\"data\"][\"processed_dir\"] = dataset.path      # downstream components\
-          \ read this artifact\n    stats = preprocessing.run(cfg)               \
-          \    # validates first; raises on bad data\n    dataset.metadata.update({k:\
+          data\"][\"raw_path\"])\n    elif not os.path.exists(cfg[\"data\"][\"raw_path\"\
+          ]):\n        from scripts.make_synthetic_data import generate\n        os.makedirs(os.path.dirname(cfg[\"\
+          data\"][\"raw_path\"]), exist_ok=True)\n        generate(n_per_class=120,\
+          \ seed=42).to_csv(cfg[\"data\"][\"raw_path\"], index=False)\n    os.makedirs(dataset.path,\
+          \ exist_ok=True)\n    cfg[\"data\"][\"processed_dir\"] = dataset.path  \
+          \    # downstream components read this artifact\n    stats = preprocessing.run(cfg)\
+          \                   # validates first; raises on bad data\n    dataset.metadata.update({k:\
           \ int(v) for k, v in stats.items()})\n\n"
-        image: crop-ml:latest
+        image: crop-ml:v1
     exec-register:
       container:
         args:
@@ -213,7 +216,7 @@ deploymentSpec:
           \    import os\n    from src.models.train import register_selected\n   \
           \ if mlflow_tracking_uri:\n        os.environ[\"MLFLOW_TRACKING_URI\"] =\
           \ mlflow_tracking_uri\n    return str(register_selected(model_uri))\n\n"
-        image: crop-ml:latest
+        image: crop-ml:v1
     exec-train:
       container:
         args:
@@ -255,12 +258,12 @@ deploymentSpec:
           \ best[\"model\"]}, model_out.path)\n    model_out.metadata.update({\"algorithm\"\
           : best[\"name\"], \"mlflow_run_id\": best[\"run_id\"],\n               \
           \                \"val_macro_f1\": best[\"val\"][\"macro_f1\"]})\n\n"
-        image: crop-ml:latest
+        image: crop-ml:v1
         resources:
-          cpuLimit: 2.0
-          memoryLimit: 4.0
-          resourceCpuLimit: '2'
-          resourceMemoryLimit: 4G
+          cpuLimit: 1.5
+          memoryLimit: 2.0
+          resourceCpuLimit: 1500m
+          resourceMemoryLimit: 2G
 pipelineInfo:
   description: Feature engineering -> tuning/training -> gated evaluation -> registry
   name: crop-recommendation-pipeline

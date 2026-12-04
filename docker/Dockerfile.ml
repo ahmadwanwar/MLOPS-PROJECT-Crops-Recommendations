@@ -6,7 +6,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt requirements-orchestration.txt ./
-RUN pip install --no-cache-dir -r requirements.txt -r requirements-orchestration.txt
+RUN pip install --no-cache-dir --default-timeout=300 --retries=10 -r requirements.txt \
+    && pip install --no-cache-dir --default-timeout=300 --retries=10 -r requirements-orchestration.txt
 # source + configs + feature repo + raw data snapshot (secrets are NEVER copied; see .dockerignore)
 COPY src ./src
 COPY configs ./configs
