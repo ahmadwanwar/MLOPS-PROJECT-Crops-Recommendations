@@ -8,3 +8,4 @@ feature_store/data/
 .pytest_cache/
 reports/drift_report.html
 airflow_home/
+data/processed

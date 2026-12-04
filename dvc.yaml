@@ -1,0 +1,43 @@
+stages:
+  validate:
+    cmd: python -m src.data.validation
+    deps:
+      - data/raw/crop_recommendation.csv
+      - src/data/validation.py
+      - configs/pipeline_config.yaml
+    metrics:
+      - reports/validation_report.json:
+          cache: false
+
+  preprocess:
+    cmd: python -m src.features.preprocessing
+    deps:
+      - data/raw/crop_recommendation.csv
+      - src/features/preprocessing.py
+      - src/data
+      - configs/pipeline_config.yaml
+    outs:
+      - data/processed/features.parquet
+      - data/processed/labels.parquet
+
+  materialize_features:
+    cmd: python feature_store/materialize.py
+    deps:
+      - data/processed/features.parquet
+      - feature_store/feature_repo
+      - feature_store/materialize.py
+    outs:
+      - feature_store/data
+
+  train:
+    cmd: python -m src.models.train --source feast
+    deps:
+      - data/processed
+      - feature_store/data
+      - src/models
+      - src/features
+      - configs/model_params.yaml
+      - configs/pipeline_config.yaml
+    metrics:
+      - reports/train_summary.json:
+          cache: false
