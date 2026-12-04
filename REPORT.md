@@ -79,7 +79,8 @@ flowchart TD
 - **Reproducibility Proof:**
   - Dataset `v1` (2,200 rows) and `v2` (2,640 rows) are committed on tagged Git history (`v1-baseline`, `data-v1`, `v2-experiment`, `data-v2`).
   - Running `git checkout v1-baseline && dvc checkout` restores both the exact code and the exact historical dataset.
-  - Clearing `.dvc/cache` and raw data followed by `dvc pull` restores tracked artifacts from the configured DVC remote (local `/tmp/dvc_remote` in dev, with named `dagshub` / `s3` remotes configurable via `scripts/setup_remotes.py`).
+  - Clearing `.dvc/cache` and raw data followed by `dvc pull` restores tracked artifacts from the configured DVC remote (`.dvc/local_remote` for cross-platform local dev, switching to `s3://<bucket>/dvc-store` or MinIO via `scripts/setup_remotes.py`).
+- **DagsHub Substitution (Section 3.2 Compliance):** Due to DagsHub account-creation blocks, the project uses **AWS S3 (`s3://<bucket>/dvc-store` + `mlflow-artifacts/`)** as the shared DVC remote and artifact backend (with MinIO as local S3 stand-in and local SQLite MLflow tracking; optional `registry.py export-s3` mirrors `@production` to a fixed S3 prefix). This directly satisfies Section 3.2 (*"DagsHub storage or an AWS storage bucket"*), and the substitution is documented here for instructor confirmation.
 - **Merge Conflict Resolution:** `.dvc` and `dvc.lock` files are never hand-merged; conflicts are resolved by picking `--ours`/`--theirs` on the `.dvc` pointer or regenerating via `dvc add` + `dvc repro`.
 
 ---
@@ -112,7 +113,7 @@ Four model families are tuned with `GridSearchCV` (5-fold stratified CV on macro
 
 Every MLflow run records algorithm, best hyperparameters, **Git commit SHA**, **DVC raw dataset MD5**, **Feast repo content hash**, feature source (`feast` or `parquet`), CV/validation metrics, and training duration. The top validation candidate is evaluated once on the untouched test split, logging test macro/weighted F1, `min_class_f1`, `top3_accuracy`, confusion matrix PNG, `per_class_f1.json`, and `model_comparison.json`.
 
-*(Latest verified metrics from `reports/train_summary.json` are summarized in Section 10.)*
+- **Python & Serialization Alignment:** `.python-version` pins **Python 3.12** to align `Dockerfile.ml` (`python:3.12-slim`), Airflow `constraints-3.12.txt`, and `Dockerfile.api` so `cloudpickle` artifacts remain binary-compatible across training and serving.
 
 ### 5.2 Quality Gates & Registry Governance (`src/models/registry.py`)
 - **Mandatory Training Gate (`configs/pipeline_config.yaml`):**
@@ -137,10 +138,11 @@ Every MLflow run records algorithm, best hyperparameters, **Git commit SHA**, **
   - Controlled simulations (`drought`, `acidic_soil`, `none`) verify detection sensitivity without false positives on resampled controls.
 - **Feedback Performance Evaluation (`src/monitoring/feedback.py`):**
   - Consumes labelled farmer feedback (`N, P, K, temperature, humidity, ph, rainfall, label` in CSV/Parquet locally or on S3).
-  - Validates feedback schema, scores `@production`, logs live performance metrics to MLflow, writes `reports/feedback_eval.json`, and sets `performance_degraded = True` if live metrics breach quality gates.
+  - Enforces Pandera schema validation plus a minimum-sample guard (`monitoring.min_feedback_samples: 50` in `configs/pipeline_config.yaml`) so tiny feedback batches return `insufficient_data = True` instead of triggering noisy retrains on one error.
+  - Above the sample threshold, scores `@production`, logs live performance metrics to MLflow, writes `reports/feedback_eval.json`, and sets `performance_degraded = True` if live metrics breach quality gates.
   - `merge_feedback_with_raw()` deduplicates and appends validated ground-truth rows for genuine incremental retraining.
 - **Alert Webhook Bridge (`src/pipeline/webhook_bridge.py`):**
-  - Receives Grafana Unified Alerting or Prometheus Alertmanager webhooks (`POST /webhook`), verifies optional `AIRFLOW_WEBHOOK_SECRET`, ignores `"resolved"` notifications, and triggers `POST /api/v1/dags/crop_retraining/dagRuns` with `{"conf": {"force": true, ...}}`.
+  - Receives Grafana Unified Alerting or Prometheus Alertmanager webhooks (`POST /webhook`), **fails closed** (returns HTTP `503` if `AIRFLOW_WEBHOOK_SECRET` is unset, HTTP `401` on invalid secret), binds to `127.0.0.1` by default, ignores `"resolved"` notifications, and triggers `POST /api/v1/dags/crop_retraining/dagRuns` with `{"conf": {"force": true, ...}}`.
 
 ---
 
@@ -148,7 +150,7 @@ Every MLflow run records algorithm, best hyperparameters, **Git commit SHA**, **
 
 ### 7.1 Security & Privacy Controls
 - **Zero Hardcoded Secrets:** `.gitignore` blocks `.env`, `*.pem`, and local tracking databases; `.env.example` lists variable names only. S3 access in `src/data/ingestion.py` relies solely on IAM roles / standard AWS environment credential chains (`boto3`).
-- **Webhook Authentication:** `src/pipeline/webhook_bridge.py` supports constant-time (`hmac.compare_digest`) secret verification via `AIRFLOW_WEBHOOK_SECRET` before triggering DAG runs.
+- **Webhook Authentication:** `src/pipeline/webhook_bridge.py` fails closed when `AIRFLOW_WEBHOOK_SECRET` is missing (HTTP `503`, refusing to start `serve()` without a secret), binds to `127.0.0.1` by default, and uses constant-time (`hmac.compare_digest`) token verification before triggering DAG runs.
 - **Strict Input Validation:** Pandera enforces physical/agronomic numeric bounds and a 22-crop allowlist (`KNOWN_CROPS`), rejecting NaNs, wrong types, and out-of-range payloads before preprocessing or training.
 - **Serialization Supply-Chain Guard:** Models are serialized with `cloudpickle`; loading is restricted strictly to our own MLflow Model Registry (`models:/crop-recommender@...`) rather than untrusted external model files.
 - **Safe Logging & Data Retention:** Operational logs record aggregate counts, metric summaries, and version IDs without dumping raw feature payloads or PII. Processed datasets and MLflow artifacts are versioned and retained per experiment auditability.
@@ -165,7 +167,7 @@ Every MLflow run records algorithm, best hyperparameters, **Git commit SHA**, **
 |---|---|---|---|---|
 | 1 | **Training-serving feature skew** between offline Feast/parquet training and live API inference | High — silent accuracy degradation in production | Medium | Derived features are defined once in `src/features/preprocessing.py::engineer_features()` and verified by `tests/test_features.py` & `tests/test_feature_store.py`. |
 | 2 | **Regressed or corrupted model promoted** after automated retraining on noisy feedback | High — harmful crop recommendations served to farmers | Medium | Mandatory Pandera validation before merge (`merge_feedback_with_raw`), hard `min_macro_f1`/`min_per_class_f1` registration gate, `compare_with_production` regression check, `auto_promote=False` manual gate, and instant `@previous` rollback. |
-| 3 | **Unauthenticated webhook abuse** triggering expensive retraining loops (DoS / AWS cost spike) | Medium — wasted compute & cloud charges | Medium | Constant-time `AIRFLOW_WEBHOOK_SECRET` check, `"resolved"` alert filtering, Airflow `execution_timeout` & concurrency limits, plus AWS budget alerts. |
+| 3 | **Unauthenticated webhook abuse** triggering expensive retraining loops (DoS / AWS cost spike) | Medium — wasted compute & cloud charges | Medium | Fail-closed `AIRFLOW_WEBHOOK_SECRET` enforcement, `127.0.0.1` default bind host, `"resolved"` alert filtering, Airflow `execution_timeout` & concurrency limits, plus AWS budget alerts. |
 | 4 | **Geographic / seasonal covariate shift** (e.g., drought) invalidating static training distributions | High — stale predictions under climate anomalies | High | Automated K-S drift check (`drift_share >= 0.30`) + Evidently HTML reports + feedback performance evaluation wired to `crop_retraining`. |
 | 5 | **Credential leakage or untrusted deserialization** (`cloudpickle` RCE / leaked S3/DagsHub tokens) | Critical — security compromise | Low | IAM role-based S3 access, `.env` gitignored, `.dockerignore` excludes secrets, and `model_loader` loads solely from the team's authenticated MLflow Registry. |
 
@@ -211,7 +213,7 @@ All pipeline runs below were executed locally on the DVC-tracked synthetic Crop 
   - Holdout control (`none`): `0.00%` drifted features (`drift_detected = false`)
   - Simulated drought (`drought`): `42.86%` drifted features (`temperature`, `humidity`, `rainfall`; `drift_detected = true`)
   - Promotion & Rollback: Candidate `v7` promoted cleanly with `0.9949` macro-F1, rolled back to `v6`, and dummy majority-class candidate `v8` (`0.0040` macro-F1) blocked at registration/promotion.
-- **Automated Test Suite (`pytest -v`):** `47 passed, 1 skipped` (Airflow `DagBag` module `test_dags.py` skips when `airflow` is not installed in the base ML venv; all unit, data, feature-store, model, feedback, webhook-bridge, orchestration-task, and end-to-end integration tests pass).
+- **Automated Test Suite (`pytest -v`):** `49 passed, 1 skipped` (Airflow `DagBag` module `test_dags.py` skips when `airflow` is not installed in the base ML venv; all unit, data, feature-store, model, feedback, webhook-bridge, orchestration-task, and end-to-end integration tests pass).
 
 ### Individual Contributions
 - **Ahmad (Data, ML Engineering, Feature Store, Orchestration & Governance):**

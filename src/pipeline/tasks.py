@@ -88,7 +88,7 @@ def evaluate_feedback(feedback_path: str | None = None, alias: str = "production
 
     from src.monitoring.feedback import evaluate_feedback as _eval_fb
     res = _eval_fb(path, alias=alias, cfg=cfg)
-    return {"evaluated": True, **res}
+    return {"evaluated": res.get("evaluated", True), **res}
 
 
 def run_ml_pipeline(mode: str | None = None, feedback_path: str | None = None) -> dict:

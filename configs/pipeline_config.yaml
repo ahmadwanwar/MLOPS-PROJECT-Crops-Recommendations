@@ -31,5 +31,6 @@ quality_gates:
 
 monitoring:
   feedback_path: data/feedback/feedback.parquet
+  min_feedback_samples: 50             # minimum labelled rows before running gate/degradation check
   ks_p_threshold: 0.01
   drift_share_threshold: 0.30

@@ -55,3 +55,17 @@ def test_evaluate_feedback_rejects_invalid_schema(env):
     bad_df.to_csv(bad_fb, index=False)
     with pytest.raises(ValueError, match="Feedback validation failed"):
         evaluate_feedback(bad_fb, cfg=env, log_to_mlflow=False)
+
+
+def test_evaluate_feedback_skips_when_insufficient_samples(env):
+    from src.monitoring.feedback import evaluate_feedback
+
+    tiny_df = generate(n_per_class=1, seed=11).head(10)
+    tiny_fb = "tiny_fb.csv"
+    tiny_df.to_csv(tiny_fb, index=False)
+    res = evaluate_feedback(tiny_fb, cfg=env, out_path="reports/tiny_fb.json", log_to_mlflow=False)
+    assert res["evaluated"] is False
+    assert res["insufficient_data"] is True
+    assert res["performance_degraded"] is False
+    assert res["n_samples"] == 10
+    assert res["min_samples_required"] == 50

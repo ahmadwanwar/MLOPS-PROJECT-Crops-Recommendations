@@ -98,10 +98,8 @@ def trigger_airflow_dag(
 
 
 def verify_webhook_secret(provided: str | None, expected: str | None) -> bool:
-    """Constant-time check when AIRFLOW_WEBHOOK_SECRET is configured."""
-    if not expected:
-        return True
-    if not provided:
+    """Fail-closed constant-time verification against AIRFLOW_WEBHOOK_SECRET."""
+    if not expected or not provided:
         return False
     token = provided.removeprefix("Bearer ").strip()
     return hmac.compare_digest(token, expected)
@@ -110,6 +108,8 @@ def verify_webhook_secret(provided: str | None, expected: str | None) -> bool:
 def handle_webhook(payload: dict, auth_header: str | None = None, secret: str | None = None) -> tuple[int, dict]:
     """Pure-Python request handler returning (http_status, json_body)."""
     expected = secret if secret is not None else os.getenv("AIRFLOW_WEBHOOK_SECRET", "")
+    if not expected:
+        return 503, {"error": "AIRFLOW_WEBHOOK_SECRET is not configured"}
     if not verify_webhook_secret(auth_header, expected):
         return 401, {"error": "unauthorized"}
 
@@ -156,7 +156,11 @@ class WebhookHandler(BaseHTTPRequestHandler):
         log.info("webhook %s", fmt % args)
 
 
-def serve(host: str = "0.0.0.0", port: int = 8090) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8090) -> None:
+    if not os.getenv("AIRFLOW_WEBHOOK_SECRET"):
+        raise RuntimeError(
+            "AIRFLOW_WEBHOOK_SECRET must be set before starting the webhook bridge"
+        )
     srv = ThreadingHTTPServer((host, port), WebhookHandler)
     log.info("Listening for alert webhooks on http://%s:%d/webhook", host, port)
     srv.serve_forever()
@@ -165,7 +169,7 @@ def serve(host: str = "0.0.0.0", port: int = 8090) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Grafana/Alertmanager -> Airflow retraining webhook bridge.")
     ap.add_argument("--serve", action="store_true", help="Run HTTP webhook listener")
-    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--trigger-now", action="store_true", help="Directly trigger crop_retraining DAG run")
     ap.add_argument("--reason", default="manual_alert_trigger")

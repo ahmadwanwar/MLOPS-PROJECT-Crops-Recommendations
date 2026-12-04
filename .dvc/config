@@ -1,7 +1,4 @@
 [core]
     remote = storage
 ['remote "storage"']
-    url = /tmp/dvc_remote
-['remote "dagshub"']
-    url = https://dagshub.com/ahmadwanwar/MLOPS-PROJECT-Crops-Recommendations.dvc
-    auth = basic
+    url = local_remote

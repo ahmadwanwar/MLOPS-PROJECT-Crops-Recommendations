@@ -1,8 +1,10 @@
 """Tests for the Grafana/Alertmanager -> Airflow retraining webhook bridge."""
+import inspect
 import json
 from unittest.mock import MagicMock, patch
+import pytest
 
-from src.pipeline.webhook_bridge import handle_webhook, parse_alert_payload, verify_webhook_secret
+from src.pipeline.webhook_bridge import handle_webhook, parse_alert_payload, serve, verify_webhook_secret
 
 
 def test_parse_alertmanager_firing_payload():
@@ -31,6 +33,17 @@ def test_webhook_secret_verification():
     assert verify_webhook_secret("my-secret", "my-secret") is True
     assert verify_webhook_secret("wrong", "my-secret") is False
     assert verify_webhook_secret(None, "my-secret") is False
+    assert verify_webhook_secret("anything", "") is False
+    assert verify_webhook_secret(None, None) is False
+
+
+def test_webhook_fails_closed_without_secret(monkeypatch):
+    monkeypatch.delenv("AIRFLOW_WEBHOOK_SECRET", raising=False)
+    code, body = handle_webhook({"reason": "drift_alert"})
+    assert code == 503 and "not configured" in body["error"]
+    with pytest.raises(RuntimeError, match="AIRFLOW_WEBHOOK_SECRET"):
+        serve()
+    assert inspect.signature(serve).parameters["host"].default == "127.0.0.1"
 
 
 def test_handle_webhook_unauthorized_and_authorized():

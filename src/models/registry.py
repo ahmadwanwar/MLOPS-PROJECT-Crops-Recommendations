@@ -95,12 +95,42 @@ def status() -> dict:
     return {a: alias_version(a) for a in ("staging", "production", "previous")}
 
 
+def export_production_to_s3(s3_uri: str, alias: str = "production") -> dict:
+    """Download the approved MLflow model artifact and mirror it to a fixed S3 prefix."""
+    import tempfile
+    from pathlib import Path
+    from src.data.ingestion import parse_s3_uri, upload_to_s3
+
+    _, name = _client()
+    ver = alias_version(alias)
+    if ver is None:
+        raise RuntimeError(f"No model registered under alias '{alias}' for '{name}'")
+    bucket, prefix = parse_s3_uri(s3_uri.rstrip("/") + "/_")
+    prefix = prefix[:-2].rstrip("/")
+
+    uploaded = []
+    with tempfile.TemporaryDirectory() as tmp:
+        local_dir = Path(mlflow.artifacts.download_artifacts(artifact_uri=f"models:/{name}@{alias}", dst_path=tmp))
+        for p in sorted(local_dir.rglob("*")):
+            if p.is_file():
+                rel = p.relative_to(local_dir).as_posix()
+                key = f"{prefix}/{rel}" if prefix else rel
+                uploaded.append(upload_to_s3(str(p), bucket, key))
+    return {"exported": True, "alias": alias, "version": ver, "files": len(uploaded), "s3_uri": s3_uri}
+
+
 if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["status", "promote", "rollback"])
+    ap.add_argument("cmd", choices=["status", "promote", "rollback", "export-s3"])
     ap.add_argument("--version")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--s3-uri", default="", help="Destination s3://bucket/prefix for export-s3")
     a = ap.parse_args()
-    out = {"status": status, "rollback": rollback}.get(a.cmd, lambda: promote(a.version, force=a.force))()
+    if a.cmd == "export-s3":
+        if not a.s3_uri:
+            raise SystemExit("--s3-uri is required for export-s3")
+        out = export_production_to_s3(a.s3_uri)
+    else:
+        out = {"status": status, "rollback": rollback}.get(a.cmd, lambda: promote(a.version, force=a.force))()
     print(json.dumps(out, indent=2, default=str))

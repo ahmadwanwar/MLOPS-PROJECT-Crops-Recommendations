@@ -37,17 +37,23 @@ def evaluate_feedback(
     cfg: dict | None = None,
     out_path: str = "reports/feedback_eval.json",
     log_to_mlflow: bool = True,
+    min_samples: int | None = None,
 ) -> dict:
     """Measure live model performance against ground-truth feedback labels.
 
-    Validates feedback rows against the shared Pandera contract, scores the
-    registered model (`models:/<name>@<alias>`), checks quality gates, logs
-    summary metrics to MLflow, and writes `out_path`.
+    Validates feedback rows against the shared Pandera contract, checks the
+    minimum feedback sample threshold, scores `models:/<name>@<alias>`, checks
+    quality gates, logs summary metrics to MLflow, and writes `out_path`.
     """
     cfg = cfg or pipeline_config()
     target = cfg["data"]["target"]
     gates = cfg["quality_gates"]
     ml_cfg = cfg["mlflow"]
+    min_req = (
+        int(min_samples)
+        if min_samples is not None
+        else int(cfg.get("monitoring", {}).get("min_feedback_samples", 50))
+    )
 
     raw_fb = load_feedback(feedback_path)
     val_rep = validation_report(raw_fb, cfg)
@@ -60,6 +66,30 @@ def evaluate_feedback(
 
     mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", ml_cfg["tracking_uri"]))
     model_name = ml_cfg["registered_model_name"]
+
+    if len(fb) < min_req:
+        reason = f"not enough feedback data: {len(fb)} < {min_req} samples"
+        result = {
+            "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "feedback_source": feedback_path,
+            "evaluated": False,
+            "insufficient_data": True,
+            "n_samples": int(len(fb)),
+            "min_samples_required": min_req,
+            "n_classes_observed": int(fb[target].nunique()),
+            "model_name": model_name,
+            "model_alias": alias,
+            "model_version": alias_version(alias),
+            "gate_passed": True,
+            "performance_degraded": False,
+            "reasons": [reason],
+        }
+        if out_path:
+            Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+            Path(out_path).write_text(json.dumps(result, indent=2))
+        log.info("Skipping feedback gate check (%s)", reason)
+        return result
+
     version = alias_version(alias)
     if version is None:
         raise RuntimeError(f"No model registered under alias '{alias}' for '{model_name}'")
@@ -80,7 +110,10 @@ def evaluate_feedback(
     result = {
         "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
         "feedback_source": feedback_path,
+        "evaluated": True,
+        "insufficient_data": False,
         "n_samples": int(len(fb)),
+        "min_samples_required": min_req,
         "n_classes_observed": int(y_true.nunique()),
         "model_name": model_name,
         "model_alias": alias,

@@ -53,10 +53,12 @@ more than 0.02 macro-F1 regression versus production, measured on identical data
 4. **Retraining trigger:** alert webhook → `src/pipeline/webhook_bridge.py` (`POST /webhook`) or directly `POST /api/v1/dags/crop_retraining/dagRuns` with `{"conf": {"force": true}}`.
 5. **Feedback data (needed from Hassan):** a parquet/CSV with the 7 feature columns + `label` (actual crop), saved locally or to `s3://...`. Used for drift (`current_data_path`), performance evaluation (`python -m src.monitoring.feedback --feedback <path>`), and incremental retraining (`merge_feedback_with_raw`).
 
-## Reproducibility & remotes (DVC / DagsHub / S3)
+## Reproducibility & remotes (DVC / AWS S3 / MinIO)
 `git checkout v1-baseline && dvc checkout` restores code **and** the 2,200-row dataset (v2 has 2,640 rows, tag `data-v2`).
 Fresh machine: delete `.dvc/cache` and the data, then `dvc pull`. Tags: `data-v1`, `data-v2`, `v1-baseline`, `v2-experiment`.
-Default DVC remote is local (`/tmp/dvc_remote`); configure DagsHub or S3 remotes cleanly using `python scripts/setup_remotes.py` and `.env.example` (never commit secrets).
+Default DVC remote is cross-platform local (`.dvc/local_remote`) for offline dev until the shared AWS S3 bucket is provisioned; configure AWS S3 (or MinIO local S3) cleanly via `python scripts/setup_remotes.py --s3-bucket <bucket> --region <region> --default` (with `dvc-s3` installed, using IAM roles or `.env.example` / `--local` credentials, never committed).
+
+> **Python version note:** `.python-version` pins **Python 3.12** to match `docker/Dockerfile.ml` (`python:3.12-slim`), Airflow `constraints-3.12.txt`, and `cloudpickle` parity with the serving container (`Dockerfile.api`). Always train and serve with matching Python minor versions in containerized runs.
 
 ## Merge conflicts in `.dvc` files
 A `.dvc` file is a small text file holding the data md5. If two branches both changed the dataset, Git reports a conflict
