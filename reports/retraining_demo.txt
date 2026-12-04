@@ -1,0 +1,73 @@
+
+======== 1. Registry status (candidate from last DVC run is in 'staging')
+{
+  "staging": "2",
+  "production": null,
+  "previous": null
+}
+
+======== 2. First deployment: promote staging candidate -> production
+{
+  "candidate": "2",
+  "production_before": null,
+  "candidate_macro_f1": 0.98989898989899,
+  "promoted": true,
+  "reasons": [
+    "no production model - first deployment"
+  ]
+}
+
+======== 3. Monitoring detects input drift (simulated 'drought season')
+{
+  "drift_detected": true,
+  "drift_share": 0.42857142857142855,
+  "drifted_features": [
+    "temperature",
+    "humidity",
+    "rainfall"
+  ],
+  "n_reference": 1847,
+  "n_current": 793
+}
+
+======== 4. Retraining: revalidate data -> run ML pipeline -> candidate registered
+{
+  "mode": "local",
+  "gate_passed": true,
+  "registered_version": 3,
+  "macro_f1": 0.98989898989899
+}
+
+======== 5. Candidate vs CURRENT production on identical test data -> promotion decision
+{
+  "candidate": "3",
+  "production_before": "2",
+  "candidate_macro_f1": 0.98989898989899,
+  "production_macro_f1": 0.98989898989899,
+  "promoted": true,
+  "reasons": [
+    "candidate macro_f1 delta = -0.0000 vs production"
+  ]
+}
+registry: {'staging': '3', 'production': '3', 'previous': '2'}
+
+======== 6. Rollback to previous production version
+{
+  "rolled_back": true,
+  "production": "2",
+  "demoted": "3"
+}
+registry: {'staging': '3', 'production': '2', 'previous': '3'}
+
+======== 7. Deliberately BAD candidate (majority-class dummy model) must be blocked
+{
+  "candidate": "4",
+  "candidate_macro_f1": 0.003952569169960474,
+  "promoted": false,
+  "reasons": [
+    "macro_f1 0.0040 < 0.95",
+    "worst class 'banana' f1 0.0000 < 0.85",
+    "regression: candidate macro_f1 is 0.9859 below production"
+  ]
+}
+production unchanged at v2  -> bad model never deployed

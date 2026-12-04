@@ -1,0 +1,48 @@
+{
+  "drift_detected": true,
+  "drift_share": 0.42857142857142855,
+  "drifted_features": [
+    "temperature",
+    "humidity",
+    "rainfall"
+  ],
+  "per_feature": {
+    "N": {
+      "ks_stat": 0.018025891138692574,
+      "p_value": 0.991937668705628,
+      "drifted": false
+    },
+    "P": {
+      "ks_stat": 0.03072498875174015,
+      "p_value": 0.6569509558208156,
+      "drifted": false
+    },
+    "K": {
+      "ks_stat": 0.03675706011793772,
+      "p_value": 0.4289716939495131,
+      "drifted": false
+    },
+    "temperature": {
+      "ks_stat": 0.5629919620174088,
+      "p_value": 3.540764662181274e-163,
+      "drifted": true
+    },
+    "humidity": {
+      "ks_stat": 0.5335232280833033,
+      "p_value": 1.3709284938754277e-145,
+      "drifted": true
+    },
+    "ph": {
+      "ks_stat": 0.03668264067493665,
+      "p_value": 0.43150915559942954,
+      "drifted": false
+    },
+    "rainfall": {
+      "ks_stat": 0.6202662577466203,
+      "p_value": 3.943158660516061e-201,
+      "drifted": true
+    }
+  },
+  "n_reference": 1847,
+  "n_current": 793
+}

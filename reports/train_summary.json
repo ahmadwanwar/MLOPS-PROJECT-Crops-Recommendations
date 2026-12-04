@@ -1,7 +1,7 @@
 {
   "selected": "logistic_regression",
-  "run_id": "8c630af94312488da653315bfd331798",
-  "model_uri": "models:/m-6fff6e98c4864c39af13a3b36cc6a4fe",
+  "run_id": "9f832b7fb60b4e448b54ebb87e7799e5",
+  "model_uri": "models:/m-5c0e5def16824a8b8ce21340282ab26a",
   "test_metrics": {
     "accuracy": 0.98989898989899,
     "macro_f1": 0.98989898989899,
@@ -12,5 +12,5 @@
   },
   "gate_passed": true,
   "gate_reasons": [],
-  "registered_version": 2
+  "registered_version": 3
 }
