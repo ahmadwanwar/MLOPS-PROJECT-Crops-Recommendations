@@ -1,0 +1,358 @@
+# PIPELINE DEFINITION
+# Name: crop-recommendation-pipeline
+# Description: Feature engineering -> tuning/training -> gated evaluation -> registry
+# Inputs:
+#    mlflow_tracking_uri: str [Default: '']
+#    models: str [Default: 'random_forest,logistic_regression,gradient_boosting,knn']
+#    raw_s3_uri: str [Default: '']
+components:
+  comp-condition-1:
+    dag:
+      tasks:
+        register:
+          cachingOptions:
+            enableCache: true
+          componentRef:
+            name: comp-register
+          inputs:
+            parameters:
+              mlflow_tracking_uri:
+                componentInputParameter: pipelinechannel--mlflow_tracking_uri
+              model_uri:
+                componentInputParameter: pipelinechannel--evaluate-model_uri
+          taskInfo:
+            name: register
+    inputDefinitions:
+      parameters:
+        pipelinechannel--evaluate-gate_passed:
+          parameterType: STRING
+        pipelinechannel--evaluate-model_uri:
+          parameterType: STRING
+        pipelinechannel--mlflow_tracking_uri:
+          parameterType: STRING
+  comp-evaluate:
+    executorLabel: exec-evaluate
+    inputDefinitions:
+      artifacts:
+        dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        mlflow_tracking_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        metrics:
+          artifactType:
+            schemaTitle: system.Metrics
+            schemaVersion: 0.0.1
+      parameters:
+        gate_passed:
+          parameterType: STRING
+        model_uri:
+          parameterType: STRING
+  comp-preprocess:
+    executorLabel: exec-preprocess
+    inputDefinitions:
+      parameters:
+        raw_s3_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-register:
+    executorLabel: exec-register
+    inputDefinitions:
+      parameters:
+        mlflow_tracking_uri:
+          parameterType: STRING
+        model_uri:
+          parameterType: STRING
+    outputDefinitions:
+      parameters:
+        Output:
+          parameterType: STRING
+  comp-train:
+    executorLabel: exec-train
+    inputDefinitions:
+      artifacts:
+        dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        mlflow_tracking_uri:
+          parameterType: STRING
+        models:
+          defaultValue: random_forest,logistic_regression,gradient_boosting,knn
+          isOptional: true
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        model_out:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-evaluate:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - evaluate
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef evaluate(model: Input[Model], dataset: Input[Dataset], metrics:\
+          \ Output[Metrics],\n             mlflow_tracking_uri: str) -> NamedTuple(\"\
+          Out\", gate_passed=str, model_uri=str):\n    import copy, os\n    import\
+          \ joblib\n    from src.features.loader import load_training_frame\n    from\
+          \ src.models.train import evaluate_selected\n    from src.utils.config import\
+          \ pipeline_config\n\n    if mlflow_tracking_uri:\n        os.environ[\"\
+          MLFLOW_TRACKING_URI\"] = mlflow_tracking_uri\n    cfg = copy.deepcopy(pipeline_config())\n\
+          \    cfg[\"data\"][\"processed_dir\"] = dataset.path\n    blob = joblib.load(model.path)\n\
+          \    best = {**blob[\"best\"], \"model\": blob[\"model\"]}\n    df = load_training_frame(\"\
+          parquet\", dataset.path)\n    s = evaluate_selected(best, blob[\"results\"\
+          ], df, cfg)\n    for k, v in s[\"test_metrics\"].items():\n        if isinstance(v,\
+          \ float):\n            metrics.log_metric(k, v)\n    from collections import\
+          \ namedtuple\n    Out = namedtuple(\"Out\", [\"gate_passed\", \"model_uri\"\
+          ])\n    return Out(\"true\" if s[\"gate_passed\"] else \"false\", s[\"model_uri\"\
+          ])\n\n"
+        image: crop-ml:latest
+    exec-preprocess:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - preprocess
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef preprocess(raw_s3_uri: str, dataset: Output[Dataset]):\n    import\
+          \ copy, os\n    from src.data.ingestion import fetch_from_s3\n    from src.features\
+          \ import preprocessing\n    from src.utils.config import pipeline_config\n\
+          \n    cfg = copy.deepcopy(pipeline_config())\n    if raw_s3_uri:       \
+          \                            # s3://bucket/key\n        bucket, key = raw_s3_uri.replace(\"\
+          s3://\", \"\").split(\"/\", 1)\n        fetch_from_s3(bucket, key, cfg[\"\
+          data\"][\"raw_path\"])\n    os.makedirs(dataset.path, exist_ok=True)\n \
+          \   cfg[\"data\"][\"processed_dir\"] = dataset.path      # downstream components\
+          \ read this artifact\n    stats = preprocessing.run(cfg)               \
+          \    # validates first; raises on bad data\n    dataset.metadata.update({k:\
+          \ int(v) for k, v in stats.items()})\n\n"
+        image: crop-ml:latest
+    exec-register:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - register
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef register(model_uri: str, mlflow_tracking_uri: str) -> str:\n\
+          \    import os\n    from src.models.train import register_selected\n   \
+          \ if mlflow_tracking_uri:\n        os.environ[\"MLFLOW_TRACKING_URI\"] =\
+          \ mlflow_tracking_uri\n    return str(register_selected(model_uri))\n\n"
+        image: crop-ml:latest
+    exec-train:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - train
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef train(dataset: Input[Dataset], model_out: Output[Model], mlflow_tracking_uri:\
+          \ str,\n          models: str = \"random_forest,logistic_regression,gradient_boosting,knn\"\
+          ):\n    import copy, os\n    import joblib\n    from src.features.loader\
+          \ import load_training_frame\n    from src.models.train import train_candidates\n\
+          \    from src.utils.config import pipeline_config\n\n    if mlflow_tracking_uri:\n\
+          \        os.environ[\"MLFLOW_TRACKING_URI\"] = mlflow_tracking_uri\n   \
+          \ cfg = copy.deepcopy(pipeline_config())\n    cfg[\"data\"][\"processed_dir\"\
+          ] = dataset.path\n    df = load_training_frame(\"parquet\", dataset.path)\n\
+          \    results, best = train_candidates(df, cfg, models.split(\",\"))\n  \
+          \  summaries = [{k: v for k, v in r.items() if k != \"model\"} for r in\
+          \ results]\n    joblib.dump({\"best\": {k: v for k, v in best.items() if\
+          \ k != \"model\"},\n                 \"results\": summaries, \"model\":\
+          \ best[\"model\"]}, model_out.path)\n    model_out.metadata.update({\"algorithm\"\
+          : best[\"name\"], \"mlflow_run_id\": best[\"run_id\"],\n               \
+          \                \"val_macro_f1\": best[\"val\"][\"macro_f1\"]})\n\n"
+        image: crop-ml:latest
+        resources:
+          cpuLimit: 2.0
+          memoryLimit: 4.0
+          resourceCpuLimit: '2'
+          resourceMemoryLimit: 4G
+pipelineInfo:
+  description: Feature engineering -> tuning/training -> gated evaluation -> registry
+  name: crop-recommendation-pipeline
+root:
+  dag:
+    tasks:
+      condition-1:
+        componentRef:
+          name: comp-condition-1
+        dependentTasks:
+        - evaluate
+        inputs:
+          parameters:
+            pipelinechannel--evaluate-gate_passed:
+              taskOutputParameter:
+                outputParameterKey: gate_passed
+                producerTask: evaluate
+            pipelinechannel--evaluate-model_uri:
+              taskOutputParameter:
+                outputParameterKey: model_uri
+                producerTask: evaluate
+            pipelinechannel--mlflow_tracking_uri:
+              componentInputParameter: mlflow_tracking_uri
+        taskInfo:
+          name: quality-gate-passed
+        triggerPolicy:
+          condition: inputs.parameter_values['pipelinechannel--evaluate-gate_passed']
+            == 'true'
+      evaluate:
+        cachingOptions: {}
+        componentRef:
+          name: comp-evaluate
+        dependentTasks:
+        - preprocess
+        - train
+        inputs:
+          artifacts:
+            dataset:
+              taskOutputArtifact:
+                outputArtifactKey: dataset
+                producerTask: preprocess
+            model:
+              taskOutputArtifact:
+                outputArtifactKey: model_out
+                producerTask: train
+          parameters:
+            mlflow_tracking_uri:
+              componentInputParameter: mlflow_tracking_uri
+        taskInfo:
+          name: evaluate
+      preprocess:
+        cachingOptions: {}
+        componentRef:
+          name: comp-preprocess
+        inputs:
+          parameters:
+            raw_s3_uri:
+              componentInputParameter: raw_s3_uri
+        taskInfo:
+          name: preprocess
+      train:
+        cachingOptions: {}
+        componentRef:
+          name: comp-train
+        dependentTasks:
+        - preprocess
+        inputs:
+          artifacts:
+            dataset:
+              taskOutputArtifact:
+                outputArtifactKey: dataset
+                producerTask: preprocess
+          parameters:
+            mlflow_tracking_uri:
+              componentInputParameter: mlflow_tracking_uri
+            models:
+              componentInputParameter: models
+        taskInfo:
+          name: train
+  inputDefinitions:
+    parameters:
+      mlflow_tracking_uri:
+        defaultValue: ''
+        isOptional: true
+        parameterType: STRING
+      models:
+        defaultValue: random_forest,logistic_regression,gradient_boosting,knn
+        isOptional: true
+        parameterType: STRING
+      raw_s3_uri:
+        defaultValue: ''
+        isOptional: true
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.3

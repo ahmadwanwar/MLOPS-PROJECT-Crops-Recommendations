@@ -1,0 +1,22 @@
+# Core ML / data  (versions tested together in this repo)
+pandas==2.3.3
+numpy==2.5.4
+scikit-learn==1.9.1
+scipy==1.18.1
+pyarrow==26.0.1
+matplotlib==3.11.2
+PyYAML==6.0.2
+cloudpickle==3.1.2
+joblib==1.6.0
+# Data validation
+pandera==0.36.0
+# Tracking / registry
+mlflow==3.18.0
+# Feature store
+feast==0.68.0
+# Drift monitoring
+evidently==0.7.23
+# AWS access (S3 ingestion) - credentials via IAM role / env, never in code
+boto3>=1.34
+# Testing
+pytest==9.2.0

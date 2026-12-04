@@ -1,0 +1,6 @@
+# Kubeflow Pipelines SDK (compile/submit pipeline)
+kfp==2.18.3
+# Airflow is installed in its OWN environment/image using the official constraints file:
+#   pip install "apache-airflow==2.10.5" --constraint \
+#     https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.12.txt
+# The Airflow worker also needs this project's requirements.txt (src.pipeline.tasks imports them).

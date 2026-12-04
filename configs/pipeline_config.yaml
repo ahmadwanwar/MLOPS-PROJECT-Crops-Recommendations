@@ -1,0 +1,29 @@
+# Shared "handoff contract" between Ahmad (ML) and Hassan (serving/deploy)
+data:
+  raw_path: data/raw/crop_recommendation.csv
+  processed_dir: data/processed
+  target: label
+  features: [N, P, K, temperature, humidity, ph, rainfall]
+  # Valid ranges - used by Pandera AND must be mirrored by the Flask API validation
+  ranges:
+    N: [0, 140]
+    P: [5, 145]
+    K: [5, 205]
+    temperature: [0, 50]
+    humidity: [0, 100]
+    ph: [0, 14]
+    rainfall: [0, 400]
+  test_size: 0.15
+  val_size: 0.15
+  random_state: 42
+  n_synthetic_fields: 220     # synthetic field_id entities for Feast
+
+mlflow:
+  tracking_uri: sqlite:///mlflow.db        # override with DagsHub URI via MLFLOW_TRACKING_URI env var
+  experiment_name: crop-recommendation
+  registered_model_name: crop-recommender
+
+quality_gates:
+  min_macro_f1: 0.95
+  min_per_class_f1: 0.85
+  max_regression_drop: 0.02            # candidate may not be >2pts worse than Production

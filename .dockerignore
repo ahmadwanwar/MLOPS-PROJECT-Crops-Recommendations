@@ -1,0 +1,10 @@
+.git
+.dvc/cache
+mlruns
+mlflow.db
+data/processed
+feature_store/data
+**/__pycache__
+.env
+*.pem
+tests

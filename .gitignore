@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+*.pem
+mlruns/
+mlflow.db
+feature_store/data/
+.pytest_cache/
+reports/drift_report.html
+airflow_home/

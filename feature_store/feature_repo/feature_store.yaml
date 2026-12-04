@@ -1,0 +1,11 @@
+project: crop_recommendation
+provider: local
+registry: ../data/registry.db
+online_store:
+  type: sqlite
+  path: ../data/online_store.db
+offline_store:
+  type: file
+entity_key_serialization_version: 3
+# PRODUCTION CHOICE (documented for the report): offline = S3 + Parquet (or Redshift/Athena),
+# online = Redis (ElastiCache) or DynamoDB for low-latency lookups, registry = S3.
