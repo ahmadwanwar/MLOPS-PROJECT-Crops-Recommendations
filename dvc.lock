@@ -9,8 +9,8 @@ stages:
       size: 931
     - path: data/raw/crop_recommendation.csv
       hash: md5
-      md5: f902f2881e951de45b19d00ddb98513b
-      size: 106541
+      md5: 31b6476635e518ecbbf1f2e3adcabcb6
+      size: 127910
     - path: src/data/validation.py
       hash: md5
       md5: 232beb1f92febe382afc397264a718ba
@@ -18,7 +18,7 @@ stages:
     outs:
     - path: reports/validation_report.json
       hash: md5
-      md5: 5e33e1a5bcbc04f40df17f8ab1f3be87
+      md5: ab1f375eb2b20444cf46ab026485d633
       size: 137
   preprocess:
     cmd: python -m src.features.preprocessing
@@ -29,8 +29,8 @@ stages:
       size: 931
     - path: data/raw/crop_recommendation.csv
       hash: md5
-      md5: f902f2881e951de45b19d00ddb98513b
-      size: 106541
+      md5: 31b6476635e518ecbbf1f2e3adcabcb6
+      size: 127910
     - path: src/data
       hash: md5
       md5: 12f2640e5be4d97e60f929dc4cec830a.dir
@@ -43,19 +43,19 @@ stages:
     outs:
     - path: data/processed/features.parquet
       hash: md5
-      md5: 8f0aef975d64549d7ec5ba42baf5135a
-      size: 140307
+      md5: fe9c0cba7b352e805532d4d7ded52dba
+      size: 165686
     - path: data/processed/labels.parquet
       hash: md5
-      md5: 9b6205fd3e695a062936f7569a5e68ca
-      size: 25758
+      md5: 226b1e2e4ca12a7b1846075481abbb0d
+      size: 29992
   materialize_features:
     cmd: python feature_store/materialize.py
     deps:
     - path: data/processed/features.parquet
       hash: md5
-      md5: 8f0aef975d64549d7ec5ba42baf5135a
-      size: 140307
+      md5: fe9c0cba7b352e805532d4d7ded52dba
+      size: 165686
     - path: feature_store/feature_repo
       hash: md5
       md5: 909c4fc9c24cf5550343e8d61bb8ff4a.dir
@@ -68,7 +68,7 @@ stages:
     outs:
     - path: feature_store/data
       hash: md5
-      md5: 5c45a011cfd079247072ffb5cc913952.dir
+      md5: 29016bfbeb8285f2b80ff8d5aa21f357.dir
       size: 609023
       nfiles: 2
   train:
@@ -84,12 +84,12 @@ stages:
       size: 931
     - path: data/processed
       hash: md5
-      md5: 24157a5b555bb844eba71471a76bfd85.dir
-      size: 166065
+      md5: 2889146cf4aebed811dafdc5c12f37cc.dir
+      size: 195678
       nfiles: 2
     - path: feature_store/data
       hash: md5
-      md5: 5c45a011cfd079247072ffb5cc913952.dir
+      md5: 29016bfbeb8285f2b80ff8d5aa21f357.dir
       size: 609023
       nfiles: 2
     - path: src/features
@@ -105,5 +105,5 @@ stages:
     outs:
     - path: reports/train_summary.json
       hash: md5
-      md5: 2bd3abda8feb9c307292bbf66de99e90
-      size: 442
+      md5: 211bd9fdd10a9eb8d641a0a30c9643fe
+      size: 447
