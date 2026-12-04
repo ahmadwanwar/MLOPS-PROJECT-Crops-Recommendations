@@ -1,0 +1,9 @@
+{
+  "rows": 2200,
+  "passed": true,
+  "n_failures": 0,
+  "failures": [],
+  "duplicates": 0,
+  "min_class_count": 100,
+  "n_classes": 22
+}
