@@ -28,6 +28,7 @@ def test_orchestrator_dependencies(bag):
 
 def test_retraining_branches_on_drift(bag):
     d = bag.dags["crop_retraining"]
+    assert d.get_task("decide").upstream_task_ids == {"check_drift", "evaluate_feedback"}
     assert d.get_task("decide").downstream_task_ids == {"validate_data", "skip_retraining"}
 
 

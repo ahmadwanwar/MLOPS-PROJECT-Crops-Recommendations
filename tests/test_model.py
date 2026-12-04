@@ -51,3 +51,10 @@ def test_regression_gate():
     assert not compare_with_production({"macro_f1": 0.95}, prod, GATES).passed
     assert compare_with_production({"macro_f1": 0.985}, prod, GATES).passed
     assert compare_with_production({"macro_f1": 0.5}, None, GATES).passed  # first deployment
+
+
+def test_min_improvement_rule():
+    prod = {"macro_f1": 0.97}
+    strict_gates = {**GATES, "min_improvement": 0.01}
+    assert not compare_with_production({"macro_f1": 0.97}, prod, strict_gates).passed
+    assert compare_with_production({"macro_f1": 0.985}, prod, strict_gates).passed

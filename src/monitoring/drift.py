@@ -69,7 +69,13 @@ if __name__ == "__main__":
     ap.add_argument("--html", action="store_true")
     a = ap.parse_args()
     feats = pd.read_parquet("data/processed/features.parquet")
-    ref = feats.iloc[:1500]; cur = simulate_drift(feats.iloc[1500:], a.scenario)
+    labels_path = Path("data/processed/labels.parquet")
+    if labels_path.exists():
+        split = pd.read_parquet(labels_path)["split"]
+        ref, holdout = feats[split == "train"], feats[split != "train"]
+    else:
+        ref, holdout = feats.iloc[:1500], feats.iloc[1500:]
+    cur = simulate_drift(holdout, a.scenario)
     res = detect_drift(ref, cur)
     print(json.dumps({k: v for k, v in res.items() if k != "per_feature"}, indent=2))
     if a.html:

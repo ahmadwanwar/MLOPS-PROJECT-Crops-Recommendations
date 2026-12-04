@@ -47,10 +47,18 @@ def check_quality_gates(metrics: dict, gates: dict) -> GateResult:
 
 def compare_with_production(candidate: dict, production: dict | None, gates: dict) -> GateResult:
     """Predefined promotion rule: candidate must not regress more than
-    max_regression_drop macro-F1 vs the deployed model."""
+    max_regression_drop macro-F1 vs the deployed model, and must satisfy
+    any configured min_improvement threshold."""
     if production is None:
         return GateResult(True, ["no production model - first deployment"])
-    drop = production["macro_f1"] - candidate["macro_f1"]
+    delta = candidate["macro_f1"] - production["macro_f1"]
+    drop = -delta
     if drop > gates["max_regression_drop"]:
         return GateResult(False, [f"regression: candidate macro_f1 is {drop:.4f} below production"])
-    return GateResult(True, [f"candidate macro_f1 delta = {-drop:+.4f} vs production"])
+    min_imp = float(gates.get("min_improvement", 0.0))
+    if min_imp > 0 and delta < min_imp:
+        return GateResult(
+            False,
+            [f"insufficient improvement: delta {delta:+.4f} < min_improvement {min_imp:.4f}"],
+        )
+    return GateResult(True, [f"candidate macro_f1 delta = {delta:+.4f} vs production"])

@@ -56,3 +56,9 @@ def test_manual_approval_gate_does_not_promote(env):
     from src.pipeline import tasks
     out = tasks.promote_candidate(auto=False)
     assert out["promoted"] is False and "manual approval" in out["reasons"][0]
+
+
+def test_evaluate_feedback_skips_when_missing(env):
+    from src.pipeline import tasks
+    out = tasks.evaluate_feedback("missing_feedback.parquet")
+    assert out["evaluated"] is False and out["performance_degraded"] is False

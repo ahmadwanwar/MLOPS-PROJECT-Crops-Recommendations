@@ -42,14 +42,29 @@ def check_drift(current_path: str | None = None, simulate: str | None = None) ->
     current_path: parquet/CSV of recent prediction inputs (logged by the API).
     simulate: demo scenario name (e.g. 'drought') when no production traffic exists."""
     from src.monitoring.drift import detect_drift, simulate_drift
-    feats = pd.read_parquet(Path(pipeline_config()["data"]["processed_dir"]) / "features.parquet")
-    ref = feats.iloc[: int(len(feats) * 0.7)]
-    if current_path:
-        cur = pd.read_parquet(current_path) if current_path.endswith(".parquet") else pd.read_csv(current_path)
-    elif simulate:
-        cur = simulate_drift(feats.iloc[int(len(feats) * 0.7):], simulate)
+    proc_dir = Path(pipeline_config()["data"]["processed_dir"])
+    feats = pd.read_parquet(proc_dir / "features.parquet")
+    labels_path = proc_dir / "labels.parquet"
+    if labels_path.exists():
+        split = pd.read_parquet(labels_path)["split"]
+        ref = feats[split == "train"]
+        holdout = feats[split != "train"]
     else:
-        cur = feats.iloc[int(len(feats) * 0.7):]
+        cut = int(len(feats) * 0.7)
+        ref = feats.iloc[:cut]
+        holdout = feats.iloc[cut:]
+    if current_path:
+        if current_path.startswith("s3://"):
+            from src.data.ingestion import load_from_uri
+            cur = load_from_uri(current_path)
+        elif current_path.endswith(".parquet"):
+            cur = pd.read_parquet(current_path)
+        else:
+            cur = pd.read_csv(current_path)
+    elif simulate:
+        cur = simulate_drift(holdout, simulate)
+    else:
+        cur = holdout
     res = detect_drift(ref, cur)
     Path("reports").mkdir(exist_ok=True)
     Path("reports/drift_result.json").write_text(json.dumps(res, indent=2))
@@ -58,9 +73,32 @@ def check_drift(current_path: str | None = None, simulate: str | None = None) ->
     return {k: v for k, v in res.items() if k != "per_feature"}
 
 
-def run_ml_pipeline(mode: str | None = None) -> dict:
+def evaluate_feedback(feedback_path: str | None = None, alias: str = "production") -> dict:
+    """Evaluate the currently deployed model against ground-truth feedback labels.
+    Returns performance_degraded=False when no feedback file is available yet."""
+    cfg = pipeline_config()
+    path = feedback_path or os.getenv("FEEDBACK_S3_URI") or os.getenv("FEEDBACK_DATA_PATH")
+    if not path:
+        default_fb = cfg.get("monitoring", {}).get("feedback_path")
+        if default_fb and Path(default_fb).exists():
+            path = default_fb
+    if not path or (not path.startswith("s3://") and not Path(path).exists()):
+        log.info("No feedback dataset present (%s); skipping feedback evaluation", path)
+        return {"evaluated": False, "performance_degraded": False, "reason": "no feedback file"}
+
+    from src.monitoring.feedback import evaluate_feedback as _eval_fb
+    res = _eval_fb(path, alias=alias, cfg=cfg)
+    return {"evaluated": True, **res}
+
+
+def run_ml_pipeline(mode: str | None = None, feedback_path: str | None = None) -> dict:
     """mode='kubeflow': submit compiled pipeline to KFP and wait.
     mode='local': run the same stages in-process (dev / CI / no cluster)."""
+    if feedback_path and (feedback_path.startswith("s3://") or Path(feedback_path).exists()):
+        from src.monitoring.feedback import merge_feedback_with_raw
+        cfg = pipeline_config()
+        merge_feedback_with_raw(cfg["data"]["raw_path"], feedback_path, cfg=cfg)
+
     mode = mode or os.getenv("PIPELINE_MODE", "local")
     if mode == "kubeflow":
         import kfp

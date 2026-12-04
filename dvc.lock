@@ -5,12 +5,12 @@ stages:
     deps:
     - path: configs/pipeline_config.yaml
       hash: md5
-      md5: c50237f4f19e4165d9faac5b3169fb5a
-      size: 931
+      md5: ba9f4dd4206f4e8894c2586ea6e135b3
+      size: 1152
     - path: data/raw/crop_recommendation.csv
       hash: md5
-      md5: 31b6476635e518ecbbf1f2e3adcabcb6
-      size: 127910
+      md5: ef61cc4ddd3a871d60caeaa6b9877e63
+      size: 163172
     - path: src/data/validation.py
       hash: md5
       md5: 232beb1f92febe382afc397264a718ba
@@ -18,23 +18,23 @@ stages:
     outs:
     - path: reports/validation_report.json
       hash: md5
-      md5: ab1f375eb2b20444cf46ab026485d633
-      size: 137
+      md5: cacbe8a51f7e83894b2c0d6017436dc3
+      size: 145
   preprocess:
     cmd: python -m src.features.preprocessing
     deps:
     - path: configs/pipeline_config.yaml
       hash: md5
-      md5: c50237f4f19e4165d9faac5b3169fb5a
-      size: 931
+      md5: ba9f4dd4206f4e8894c2586ea6e135b3
+      size: 1152
     - path: data/raw/crop_recommendation.csv
       hash: md5
-      md5: 31b6476635e518ecbbf1f2e3adcabcb6
-      size: 127910
+      md5: ef61cc4ddd3a871d60caeaa6b9877e63
+      size: 163172
     - path: src/data
       hash: md5
-      md5: 12f2640e5be4d97e60f929dc4cec830a.dir
-      size: 9903
+      md5: 40a701819ce0e5c917a33ae477960f74.dir
+      size: 14124
       nfiles: 6
     - path: src/features/preprocessing.py
       hash: md5
@@ -43,23 +43,23 @@ stages:
     outs:
     - path: data/processed/features.parquet
       hash: md5
-      md5: fe9c0cba7b352e805532d4d7ded52dba
-      size: 165686
+      md5: 1ebde01780f8fa650c04871f0ee82086
+      size: 154477
     - path: data/processed/labels.parquet
       hash: md5
-      md5: 226b1e2e4ca12a7b1846075481abbb0d
-      size: 29992
+      md5: 203d6665016bfe6aabaf55366891608c
+      size: 24448
   materialize_features:
     cmd: python feature_store/materialize.py
     deps:
     - path: data/processed/features.parquet
       hash: md5
-      md5: fe9c0cba7b352e805532d4d7ded52dba
-      size: 165686
+      md5: 1ebde01780f8fa650c04871f0ee82086
+      size: 154477
     - path: feature_store/feature_repo
       hash: md5
-      md5: 909c4fc9c24cf5550343e8d61bb8ff4a.dir
-      size: 5352
+      md5: 488dbcaa8d34e33cbf806cd742c88cb6.dir
+      size: 5481
       nfiles: 7
     - path: feature_store/materialize.py
       hash: md5
@@ -68,8 +68,8 @@ stages:
     outs:
     - path: feature_store/data
       hash: md5
-      md5: 29016bfbeb8285f2b80ff8d5aa21f357.dir
-      size: 609023
+      md5: a2cae3b210a72995a03236abf7238ba2.dir
+      size: 613119
       nfiles: 2
   train:
     cmd: python -m src.models.train --source feast
@@ -80,30 +80,30 @@ stages:
       size: 573
     - path: configs/pipeline_config.yaml
       hash: md5
-      md5: c50237f4f19e4165d9faac5b3169fb5a
-      size: 931
+      md5: ba9f4dd4206f4e8894c2586ea6e135b3
+      size: 1152
     - path: data/processed
       hash: md5
-      md5: 2889146cf4aebed811dafdc5c12f37cc.dir
-      size: 195678
+      md5: 2c663504d6a4750b7f3b97d130b22159.dir
+      size: 178925
       nfiles: 2
     - path: feature_store/data
       hash: md5
-      md5: 29016bfbeb8285f2b80ff8d5aa21f357.dir
-      size: 609023
+      md5: a2cae3b210a72995a03236abf7238ba2.dir
+      size: 613119
       nfiles: 2
     - path: src/features
       hash: md5
-      md5: bc3812ee71c1cc56774ceadd2409b0c0.dir
-      size: 14844
+      md5: d53e88322c9bc448b49bb103b974281a.dir
+      size: 14941
       nfiles: 6
     - path: src/models
       hash: md5
-      md5: 10d6cd208c77ac2cdc90a930431824f1.dir
-      size: 42583
+      md5: 361ebc14d8358a2d9985ca6484881b3b.dir
+      size: 43532
       nfiles: 10
     outs:
     - path: reports/train_summary.json
       hash: md5
-      md5: 211bd9fdd10a9eb8d641a0a30c9643fe
-      size: 447
+      md5: 77cc59f3441f56a679f5a34ecb4123cc
+      size: 462

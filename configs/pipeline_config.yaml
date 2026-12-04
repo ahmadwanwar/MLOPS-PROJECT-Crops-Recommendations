@@ -27,3 +27,9 @@ quality_gates:
   min_macro_f1: 0.95
   min_per_class_f1: 0.85
   max_regression_drop: 0.02            # candidate may not be >2pts worse than Production
+  min_improvement: 0.0                 # set >0 (e.g. 0.005) to require strict improvement over Production
+
+monitoring:
+  feedback_path: data/feedback/feedback.parquet
+  ks_p_threshold: 0.01
+  drift_share_threshold: 0.30
