@@ -1,16 +1,16 @@
 {
-  "selected": "random_forest",
-  "run_id": "ca9df0c21d554ebfaad9a8ee706ced3a",
-  "model_uri": "models:/m-20bcc7814b6947278d6cb991d048b0a2",
+  "selected": "logistic_regression",
+  "run_id": "8c630af94312488da653315bfd331798",
+  "model_uri": "models:/m-6fff6e98c4864c39af13a3b36cc6a4fe",
   "test_metrics": {
-    "accuracy": 0.9939393939393939,
-    "macro_f1": 0.9939326524421074,
-    "weighted_f1": 0.9939326524421073,
-    "min_class_f1": 0.9655172413793104,
-    "worst_class": "jute",
+    "accuracy": 0.98989898989899,
+    "macro_f1": 0.98989898989899,
+    "weighted_f1": 0.98989898989899,
+    "min_class_f1": 0.8888888888888888,
+    "worst_class": "muskmelon",
     "top3_accuracy": 1.0
   },
   "gate_passed": true,
   "gate_reasons": [],
-  "registered_version": 1
+  "registered_version": 2
 }
