@@ -91,6 +91,21 @@ def evaluate_feedback(feedback_path: str | None = None, alias: str = "production
     return {"evaluated": res.get("evaluated", True), **res}
 
 
+def kfp_arguments() -> dict:
+    """Pipeline parameters for a Kubeflow run, taken from the environment.
+
+    KFP_MLFLOW_URI must be the IN-CLUSTER MLflow URL (the pods log there). Without it the pods
+    would write to a pod-local SQLite and the candidate would never reach the shared registry.
+    The Airflow side reads the same registry through MLFLOW_TRACKING_URI (host/port-forward URL).
+    """
+    args = {"mlflow_tracking_uri": os.getenv("KFP_MLFLOW_URI", "")}
+    if os.getenv("KFP_MODELS"):
+        args["models"] = os.environ["KFP_MODELS"]
+    if os.getenv("KFP_RAW_S3_URI"):
+        args["raw_s3_uri"] = os.environ["KFP_RAW_S3_URI"]
+    return args
+
+
 def run_ml_pipeline(mode: str | None = None, feedback_path: str | None = None) -> dict:
     """mode='kubeflow': submit compiled pipeline to KFP and wait.
     mode='local': run the same stages in-process (dev / CI / no cluster)."""
@@ -105,8 +120,9 @@ def run_ml_pipeline(mode: str | None = None, feedback_path: str | None = None) -
         client = kfp.Client(host=os.environ["KFP_HOST"])
         run = client.create_run_from_pipeline_package(
             str(ROOT / "pipelines/kubeflow/compiled_pipeline.yaml"),
-            arguments={}, run_name="crop-pipeline-airflow")
-        result = client.wait_for_run_completion(run.run_id, timeout=3600)
+            arguments=kfp_arguments(), run_name="crop-pipeline-airflow")
+        result = client.wait_for_run_completion(
+            run.run_id, timeout=int(os.getenv("KFP_TIMEOUT_S", "7200")))
         state = result.state
         if state != "SUCCEEDED":
             raise RuntimeError(f"Kubeflow run {run.run_id} ended in {state}")
